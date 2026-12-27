@@ -173,12 +173,15 @@ export function createGlobe(id, { colour, onHeight = () => {}, onMove = () => {}
       return { lon: b.getCenter().lng, lat: b.getCenter().lat, zoom: Math.max(0.6, c?.zoom ?? 10), pitch: 0, bearing: 0, ...extra };
     },
     pin(p, { colour: c = colour, label = '', letter = '', pulse = false, onClick } = {}) {
-      if (!map) return { remove() {}, move() {} };
+      if (!map) return { remove() {}, move() {}, drag() {} };
       const el = make(onClick ? 'button' : 'div', { className: `pin${pulse ? ' pulse' : ''}`, innerHTML: pinShape(c, letter) });
       el.style.setProperty('--pin', c);
       if (onClick) { el.type = 'button'; el.onclick = onClick; el.setAttribute('aria-label', label); }
       const m = new Marker({ element: el, anchor: 'bottom', subpixelPositioning: true }).setLngLat([p.lon, p.lat]).addTo(map);
-      return { remove: () => m.remove(), move: (q) => m.setLngLat([q.lon, q.lat]) };
+      return {
+        remove: () => m.remove(), move: (q) => m.setLngLat([q.lon, q.lat]),
+        drag(moved) { el.classList.add('loose'); m.setDraggable(true); m.on('dragstart', () => globe.stop()); m.on('dragend', () => { const q = m.getLngLat(); moved({ lon: wrap(q.lng), lat: q.lat }); }); },
+      };
     },
     ready: map ? new Promise((r) => { if (map.isStyleLoaded()) r(); else map.once('style.load', r); }) : Promise.resolve(),
     async shape(name, data, paint) {

@@ -199,11 +199,17 @@ async function busy(message, work) {
   go.disabled = $('gps').disabled = false; busyNow = false;
 }
 $('gps').addEventListener('click', () => busy('Finding you', async () => {
-  const p = await locate();
+  const p = await locate((x) => { $('status').textContent = `Found you to within ${distance(x.accuracy)}. Getting closer`; });
   if (!trip) globe.land(p, { zoom: 16.8 });
   gps = { ...(await addressAt(p.lat, p.lon)), ...p };
   $('a').value = gps.display_name;
-  if (!trip) pins = [globe.pin(p, { letter: 'A', pulse: true })];
+  if (trip) return;
+  pins.forEach((x) => x.remove()); pins = [globe.pin(p, { letter: 'A', pulse: true })];
+  $('hint').hidden = false; $('hint').textContent = `Accurate to ${distance(p.accuracy)}. If the pin is off, drag it to your exact spot.`;
+  pins[0].drag((q) => busy('Reading the address', async () => {
+    gps = { ...(await addressAt(q.lat, q.lon).catch(() => ({ display_name: plain(q), address: {} }))), ...q };
+    $('a').value = gps.display_name; $('hint').textContent = 'Using the spot you picked.';
+  }));
 }));
 $('swap').addEventListener('click', () => { [$('a').value, $('b').value] = [$('b').value, $('a').value]; });
 function compare(a, b) {

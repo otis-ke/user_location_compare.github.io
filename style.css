@@ -95,3 +95,6 @@ footer{padding:1rem var(--gut);background:var(--purple);color:var(--yellow);font
 @keyframes wait{50%{opacity:.45}}
 .waiting #view{animation:wait 1.1s infinite}
 .streets .logo{color:#1d0b33;text-shadow:0 0 12px #fff,0 0 4px #fff}
+
+.pin.loose{cursor:grab}.pin.loose:active{cursor:grabbing}
+#hint{font-weight:600}

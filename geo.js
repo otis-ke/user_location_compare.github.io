@@ -4,14 +4,25 @@ const GEO_ERRORS = {
   2: 'Your device could not work out where it is. Try again near a window, or search instead.',
   3: 'Finding you took too long. Try again, or search for a place instead.',
 };
-function locate() {
+// The first position a device gives is often a rough one from Wi-Fi or a phone mast. Keep listening while it
+// sharpens, and use the best one: stop at 12 m, when it has not improved for 5 seconds, or after 15 seconds.
+function locate(tell = () => {}) {
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) return reject(new Error('This browser cannot share its location. Search for a place instead.'));
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => resolve({ lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy }),
-      (e) => reject(new Error(GEO_ERRORS[e.code] || GEO_ERRORS[2])),
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 },
-    );
+    let best = null, quiet, limit, watch;
+    const end = (error) => {
+      navigator.geolocation.clearWatch(watch); clearTimeout(quiet); clearTimeout(limit);
+      if (best) resolve(best); else reject(new Error(GEO_ERRORS[error?.code] || GEO_ERRORS[3]));
+    };
+    limit = setTimeout(end, 25000);
+    watch = navigator.geolocation.watchPosition(({ coords }) => {
+      if (best && coords.accuracy >= best.accuracy) return;
+      if (!best) { clearTimeout(limit); limit = setTimeout(end, 15000); }
+      best = { lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy };
+      tell(best);
+      clearTimeout(quiet);
+      if (best.accuracy <= 12) setTimeout(end, 0); else quiet = setTimeout(end, 5000);
+    }, (e) => { if (e.code === 1 || !best) end(e); }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
   });
 }
 // OpenStreetMap's address service allows one request a second, so requests queue here.
