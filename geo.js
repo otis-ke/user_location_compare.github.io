@@ -22,7 +22,9 @@ async function nominatim(path, params) {
   if (wait) await new Promise((r) => { setTimeout(r, wait); });
   const res = await fetch(`https://nominatim.openstreetmap.org/${path}?${new URLSearchParams({ format: 'jsonv2', addressdetails: 1, 'accept-language': 'en', ...params })}`);
   if (!res.ok) throw new Error('The address service is busy. Wait a moment and try again.');
-  return res.json();
+  const data = await res.json();
+  [data].flat().forEach((r) => { if (r?.display_name) r.display_name = r.display_name.replace(/,(\s*,)+/g, ','); }); // some entries hold empty parts
+  return data;
 }
 async function addressAt(lat, lon) {
   const r = await nominatim('reverse', { lat, lon });
@@ -48,7 +50,7 @@ function metresBetween(a, b) {
     + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lon - a.lon) * r) / 2) ** 2;
   return 12742017.6 * Math.asin(Math.sqrt(h));
 }
-const distance = (m) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(m < 10000 ? 2 : m < 100000 ? 1 : 0)} km`);
+const distance = (m) => (m >= 1e6 ? `${Math.round(m / 1000).toLocaleString('en-GB')} km` : m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(m < 10000 ? 2 : m < 100000 ? 1 : 0)} km`);
 function direction(a, b) {
   const r = Math.PI / 180;
   const y = Math.sin((b.lon - a.lon) * r) * Math.cos(b.lat * r);
@@ -65,12 +67,7 @@ async function copy(text, button) {
   try { await navigator.clipboard.writeText(text); button.textContent = 'Copied'; } catch { button.textContent = 'Could not copy'; }
   setTimeout(() => { button.textContent = label; }, 1600);
 }
-function baseMap(id, options) {
-  const map = L.map(id, { zoomControl: false, ...options });
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(map);
-  return map;
-}
-const pin = (colour) => L.divIcon({
-  className: 'pin', iconSize: [38, 48], iconAnchor: [19, 46],
-  html: `<svg viewBox="0 0 38 48" width="38" height="48"><path d="M19 1.500A17 17 0 0 0 2 18.500C2 31 19 46 19 46s17-15 17-27.500a17 17 0 0 0-17-17z" fill="${colour}" stroke="#fff" stroke-width="2.500"/><circle cx="19" cy="18.500" r="6" fill="#fff"/></svg>`,
-});
+// Ready to use links for other apps.
+const spotLink = ({ lat, lon }) => `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(6)},${lon.toFixed(6)}`;
+const wayLink = (a, b, mode = 'driving') => `https://www.google.com/maps/dir/?api=1&travelmode=${mode}${a ? `&origin=${a.lat.toFixed(6)},${a.lon.toFixed(6)}` : ''}&destination=${b.lat.toFixed(6)},${b.lon.toFixed(6)}`;
+const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids); return el; };
